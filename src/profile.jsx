@@ -33,6 +33,7 @@ function ProfileScreen({ onBack, initialTab }) {
   const [profile, setProfile] = useState(() =>
     JSON.parse(localStorage.getItem('gym_profile') || '{"name":"Alessandro Sarti","age":"","height":"","startWeight":"","goalWeight":"","goalType":"muscle","units":"kg"}')
   );
+  const [, setWeighed] = useState(0); // redraws your details after a weigh-in
   const saveProfile = (updates) => {
     const next = { ...profile, ...updates };
     setProfile(next);
@@ -86,8 +87,9 @@ function ProfileScreen({ onBack, initialTab }) {
   };
 
   const initials = (profile.name||'AS').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-  const bmi = profile.height && profile.startWeight
-    ? (parseFloat(profile.startWeight)/((parseFloat(profile.height)/100)**2)).toFixed(1) : null;
+  const kg = Scale.now(profile); // from the scale, else the starting weight
+  const bmi = profile.height && kg
+    ? (kg/((parseFloat(profile.height)/100)**2)).toFixed(1) : null;
 
   return (
     <main className="e-screen is-profile">
@@ -98,12 +100,12 @@ function ProfileScreen({ onBack, initialTab }) {
         <span><PowerMark lit={1}/>{initials}</span>
         <div>
           <strong>{profile.name||'Il tuo nome'}</strong>
-          <p className="e-muted">{[profile.height&&`${profile.height} cm`, profile.startWeight&&`${profile.startWeight} kg`, bmi&&`BMI ${Train.num(bmi)}`].filter(Boolean).join(', ') || 'Aggiungi altezza e peso qui sotto'}</p>
+          <p className="e-muted">{[profile.height&&`${profile.height} cm`, kg&&`${Train.num(kg)} kg`, bmi&&`BMI ${Train.num(bmi)}`].filter(Boolean).join(', ') || 'Aggiungi altezza e peso qui sotto'}</p>
         </div>
       </div>
 
       {/* Sub-tabs */}
-      <div className="e-gap"><Segments label="Settings" options={[['profile', 'Profilo'], ['workout', 'Workout'], ['meals', 'Pasti']]} value={subTab} onChange={setSubTab} /></div>
+      <div className="e-gap"><Segments label="Settings" options={[['profile', 'Profilo'], ['scale', 'Bilancia'], ['workout', 'Workout'], ['meals', 'Pasti']]} value={subTab} onChange={setSubTab} /></div>
 
       <div>
 
@@ -120,10 +122,10 @@ function ProfileScreen({ onBack, initialTab }) {
               ))}
             </div>
 
-            {(profile.height&&profile.startWeight) && (
+            {(profile.height&&kg) && (
               <dl className="e-stats e-gap">
                 <div><dd>{Train.num(bmi)}</dd><dt>BMI</dt></div>
-                <div><dd>{profile.goalWeight ? Train.num(Math.abs(parseFloat(profile.startWeight)-parseFloat(profile.goalWeight)).toFixed(1)) : '–'}</dd><dt>kg all'obiettivo</dt></div>
+                <div><dd>{profile.goalWeight ? Train.num(Math.abs(kg-parseFloat(profile.goalWeight)).toFixed(1)) : '–'}</dd><dt>kg all'obiettivo</dt></div>
                 <div><dd>{profile.height}</dd><dt>cm di altezza</dt></div>
               </dl>
             )}
@@ -136,6 +138,8 @@ function ProfileScreen({ onBack, initialTab }) {
             <p className="e-note">Le modifiche si salvano da sole, solo su questo dispositivo.</p>
           </div>
         )}
+
+        {subTab==='scale' && <ScalePanel profile={profile} onChange={() => setWeighed((n) => n + 1)} />}
 
         {/* ── WORKOUT TAB ── */}
         {subTab==='workout' && (

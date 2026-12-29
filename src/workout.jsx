@@ -207,7 +207,7 @@ function WorkoutScreen({ onNav }) {
             {tools.map(([id, label]) => <button key={id} aria-expanded={panel === id} onClick={() => setPanel(panel === id ? null : id)}>{label}</button>)}
           </div>
           {panel === 'video' && <div className="e-panel"><YouTubeEmbed key={ex.id} url={ex.link} /></div>}
-          {panel === 'history' && <HistoryPanel key={ex.id} ex={ex} type={type} onChange={() => setLogs(readLogs())} />}
+          {panel === 'history' && <HistoryPanel key={ex.id} ex={ex} onChange={() => setLogs(readLogs())} />}
           {panel === 'alternatives' && <div className="e-panel"><AlternativesPanel key={ex.id} ex={ex} /></div>}
         </section>
       ) : (

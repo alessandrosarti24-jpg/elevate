@@ -17,7 +17,7 @@ const target = 'es2020';
 const font = put('archivo', 'woff2', readFileSync(join(src, 'fonts/archivo.woff2')));
 const vendor = put('react', 'js', read('vendor/react.production.min.js') + '\n' + read('vendor/react-dom.production.min.js'));
 const data = transformSync(read('data.js'), { minify: true, charset: 'utf8', target }).code;
-const code = ['ui', 'rest', 'welcome', 'home', 'calendar', 'history', 'workout', 'meals', 'profile', 'app'].map((f) => read(f + '.jsx')).join('\n');
+const code = ['ui', 'rest', 'welcome', 'home', 'calendar', 'history', 'workout', 'meals', 'scale', 'profile', 'app'].map((f) => read(f + '.jsx')).join('\n');
 const app = put('app', 'js', data + transformSync(code, { loader: 'jsx', format: 'iife', minify: true, charset: 'utf8', target }).code);
 const css = transformSync(read('styles.css').replaceAll('{{font}}', font), { loader: 'css', minify: true, charset: 'utf8' }).code.trim();
 
