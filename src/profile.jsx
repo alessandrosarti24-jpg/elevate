@@ -136,6 +136,7 @@ function ProfileScreen({ onBack, initialTab }) {
             </div>
 
             <p className="e-note">Le modifiche si salvano da sole, solo su questo dispositivo.</p>
+            <BackupPanel />
           </div>
         )}
 

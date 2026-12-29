@@ -1,0 +1,14 @@
+{
+  "name": "elevate-android",
+  "private": true,
+  "description": "Elevate as an Android app. Built on GitHub by .github/workflows/android.yml",
+  "scripts": { "web": "node web.mjs && cap sync android" },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/local-notifications": "9.0.1",
+    "@capacitor/share": "9.0.3"
+  }
+}

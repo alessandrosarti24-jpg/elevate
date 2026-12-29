@@ -40,6 +40,9 @@ function App() {
     localStorage.setItem('gym_tab', t);
   };
 
+  // The back button of the Android app: true when there was something to go back from
+  useEffect(() => { window.elevateBack = () => { if (showProfile) { setShowProfile(false); return true; } if (tab !== 'home') { handleNav('home'); return true; } return false; }; });
+
   const handleDayType = (t) => {
     setDayType(t);
     localStorage.setItem('gym_daytype_' + new Date().toDateString(), t);

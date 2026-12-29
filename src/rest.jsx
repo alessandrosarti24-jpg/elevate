@@ -14,7 +14,7 @@ const Rest = {
   sound: () => localStorage.getItem('gym_rest_sound') !== 'off',
   tell: () => Rest.subs.forEach((f) => f()),
 
-  start(ex) { Rest.now = { exId: ex.id, from: Date.now(), total: Rest.secondsFor(ex) }; Rest.ended = 0; Rest.save(); Rest.unlock(); Rest.run(); },
+  start(ex) { Rest.now = { exId: ex.id, from: Date.now(), total: Rest.secondsFor(ex) }; Rest.ended = 0; Rest.save(); Rest.unlock(); Rest.run(); if (Native.on) Native.ready(true); },
   stop() { Rest.now = null; Rest.ended = 0; Rest.save(); Rest.run(); },
   setSeconds(exId, seconds) {
     const s = Math.max(15, Math.min(600, seconds));
@@ -36,7 +36,8 @@ const Rest = {
     if (late < 0) { const left = Rest.left(); if (left !== Rest.shown) { Rest.shown = left; Rest.tell(); } return; }
     clearInterval(Rest.timer); Rest.now = null; Rest.save(); Rest.awake();
     // If the phone was locked or the app closed meanwhile, the rest is simply over: no late alarm.
-    if (late < 3000) { Rest.ended = Date.now(); try { navigator.vibrate?.([180, 90, 180]); } catch (e) {} if (Rest.sound()) Rest.beep(); setTimeout(Rest.tell, 6100); }
+    // In the Android app, behind other apps, the notification does the talking.
+    if (late < 3000 && !(Native.on && document.visibilityState !== 'visible')) { Rest.ended = Date.now(); try { navigator.vibrate?.([180, 90, 180]); } catch (e) {} if (Rest.sound()) Rest.beep(); setTimeout(Rest.tell, 6100); }
     Rest.tell();
   },
 

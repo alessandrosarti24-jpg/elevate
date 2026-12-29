@@ -1,0 +1,15 @@
+{
+  "appId": "app.elevate.personal",
+  "appName": "Elevate",
+  "webDir": "www",
+  "backgroundColor": "#0f1215",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_elevate",
+      "iconColor": "#E6B04E"
+    },
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}
