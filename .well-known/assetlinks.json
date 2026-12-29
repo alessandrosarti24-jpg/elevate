@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.elevate_myapp.twa",
+      "sha256_cert_fingerprints": [
+        "E4:A2:25:DD:18:59:D6:14:4B:47:E6:74:3B:76:09:5B:F5:49:C0:1A:BC:98:E7:DE:E7:AB:8F:B9:4E:5B:67:C2"
+      ]
+    }
+  }
+]
