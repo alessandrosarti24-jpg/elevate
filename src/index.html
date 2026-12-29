@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="it" style="background:#0f1215">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1215">
+<title>Elevate</title>
+<link rel="preload" href="{{font}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{vendor}}" as="script">
+<link rel="preload" href="{{app}}" as="script">
+<style>{{css}}</style>
+</head>
+<body>
+<!-- Loading: the dim power ring of the entry page. When the question isn't due it lights up and you pass through it. -->
+<div id="splash">
+  <svg aria-hidden="true" viewBox="0 0 300 300"><path d="M210.42 65.35 A104 104 0 1 1 89.58 65.35"/></svg>
+  <svg aria-hidden="true" viewBox="0 0 300 300" class="is-lit is-ring"><path d="M210.42 65.35 A104 104 0 1 1 89.58 65.35"/><path d="M210.42 65.35 A104 104 0 1 1 89.58 65.35"/><path d="M210.42 65.35 A104 104 0 1 1 89.58 65.35"/></svg>
+  <svg aria-hidden="true" viewBox="0 0 300 300" class="is-lit is-drop"><path d="M150 20V128"/><path d="M150 20V128"/><path d="M150 20V128"/></svg>
+  <p role="alert">Non riesco a caricare l'app. Controlla la connessione.<br><button onclick="location.reload()">Riprova</button></p>
+</div>
+<div id="root"></div>
+<noscript>Per usare Elevate attiva JavaScript nel browser.</noscript>
+<script>
+// Ask on a new day, or after four hours away, so it never gets between two sets.
+window.welcomeDue = function () {
+  var last = parseInt(localStorage.getItem('gym_welcome') || '0');
+  return new Date(last).toDateString() !== new Date().toDateString() || Date.now() - last > 4 * 60 * 60 * 1000;
+};
+window.__splashAt = performance.now();
+if (!welcomeDue()) document.getElementById('splash').className = 'is-quick';
+// Draw the ring first, then start the app behind it.
+(function () {
+  var started = false, files = ['{{vendor}}', '{{app}}'];
+  function start() {
+    if (started) return; started = true;
+    files.forEach(function (src) { var s = document.createElement('script'); s.src = src; s.async = false; s.onerror = function () { document.getElementById('splash').className = 'is-stuck'; }; document.head.appendChild(s); });
+  }
+  requestAnimationFrame(function () { setTimeout(start, 0); });
+  setTimeout(start, 300);
+})();
+</script>
+</body>
+</html>
