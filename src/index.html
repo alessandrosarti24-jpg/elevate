@@ -6,6 +6,9 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f1215">
 <title>Elevate</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch.png">
 <link rel="preload" href="{{font}}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{vendor}}" as="script">
 <link rel="preload" href="{{app}}" as="script">
@@ -39,6 +42,13 @@ if (!welcomeDue()) document.getElementById('splash').className = 'is-quick';
   requestAnimationFrame(function () { setTimeout(start, 0); });
   setTimeout(start, 300);
 })();
+// Keep the app on the phone for offline use, once it has finished opening.
+if ('serviceWorker' in navigator) window.addEventListener('load', function () {
+  setTimeout(function () {
+    navigator.serviceWorker.register('/sw.js').then(function () { return navigator.serviceWorker.ready; })
+      .then(function (r) { r.active.postMessage('photos'); }).catch(function () {});
+  }, 3000);
+});
 </script>
 </body>
 </html>

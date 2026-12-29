@@ -2,7 +2,7 @@
 // Needs esbuild once: npm install --no-save esbuild
 import { transformSync } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,4 +23,17 @@ const css = transformSync(read('styles.css').replaceAll('{{font}}', font), { loa
 
 const html = read('index.html').replaceAll('{{font}}', font).replaceAll('{{vendor}}', vendor).replaceAll('{{app}}', app).replace('{{css}}', () => css);
 writeFileSync(join(out, 'index.html'), html);
+
+// Installable app: the manifest and the service worker that keeps everything available offline.
+const root = join(src, '..'), manifest = read('manifest.webmanifest');
+writeFileSync(join(out, 'manifest.webmanifest'), manifest);
+const hash = (parts) => { const h = createHash('sha256'); parts.forEach((p) => h.update(p)); return h.digest('hex').slice(0, 10); };
+const list = (dir) => readdirSync(join(root, dir)).sort().map((f) => `/${dir}/${f}`);
+const bytes = (files) => files.map((f) => readFileSync(join(root, f)));
+const icons = list('icons'), photos = list('exercises');
+writeFileSync(join(out, 'sw.js'), read('sw.js')
+  .replace('{{shell}}', () => JSON.stringify(['/', '/manifest.webmanifest', font, vendor, app, ...icons]))
+  .replace('{{photos}}', () => JSON.stringify(photos))
+  .replace('{{shellVersion}}', hash([html, manifest, ...bytes(icons)]))
+  .replace('{{photosVersion}}', hash([photos.join(), ...bytes(photos)])));
 console.log({ html: html.length, vendor, app, appSize: readFileSync(join(out, app)).length });
