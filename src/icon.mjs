@@ -6,18 +6,24 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), res = join(root, 'android-app/android/app/src/main/res'), tmp = mkdtempSync(join(tmpdir(), 'icon-'));
 
-// Measured like an Android icon: 108 wide, and a phone shows the 72 in the middle. The power ring is the edge of that circle;
-// outside it the colour goes on, so icons that aren't round get dark corners.
-const arc = (r, deg) => { const t = deg * Math.PI / 180, x = r * Math.sin(t), y = r * Math.cos(t); return `M${54 + x} ${54 - y} A${r} ${r} 0 1 1 ${54 - x} ${54 - y}`; };
-const fade = (id, stops) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="54" y1="18" x2="54" y2="90">${stops.map(([at, c]) => `<stop offset="${at}" stop-color="${c}"/>`).join('')}</linearGradient>`;
-const pill = (x, y, w, h, fill, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) / 2}" fill="${fill}" ${more}/>`;
-const art = `<defs>${fade('ring', [[0, '#56616f'], [.45, '#272e37'], [1, '#0c0f13']])}${fade('gold', [[0, '#ffd36e'], [.5, '#ffd36e'], [.62, '#f5a42a'], [.74, '#d87810'], [1, '#d87810']])}${fade('white', [[0, '#e9edf2'], [1, '#fff']])}
-<filter id="lift" filterUnits="userSpaceOnUse" x="-20" y="-20" width="148" height="148"><feDropShadow dx="0" dy="2.4" stdDeviation="2" flood-color="#1b2330" flood-opacity=".38"/></filter></defs>
-<rect width="108" height="108" fill="url(#white)"/>
-<g filter="url(#lift)"><g fill="none" stroke="url(#ring)"><path d="${arc(56, 33)}" stroke-width="46"/><path d="${arc(31.95, 33)}" stroke-width="8.5" stroke-linecap="round"/></g>${pill(49.8, 20.5, 8.4, 18, 'url(#ring)')}</g>
-<path d="${arc(32.6, 40)}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.6" stroke-linecap="round"/>
-<g filter="url(#lift)">${pill(31.5, 55.4, 45, 6.4, 'url(#gold)')}</g>
-<g filter="url(#lift)">${pill(37, 46.5, 9.5, 24, 'url(#gold)')}${pill(61.5, 46.5, 9.5, 24, 'url(#gold)')}</g>${pill(39.4, 48.4, 4.7, 2.6, '#fff', 'opacity=".65"')}${pill(63.9, 48.4, 4.7, 2.6, '#fff', 'opacity=".65"')}`;
+// Measured like an Android icon: 108 wide, and a phone shows the 72 in the middle. The power ring runs along the edge of that circle,
+// drawn like the energy ring in the app: a bright line, a warm glow and thin strands of light around it.
+const OPEN = 30, R = 31.2; // the opening at the top, in degrees to each side, and the radius
+const on = (r, deg) => { const t = deg * Math.PI / 180; return [54 + r * Math.sin(t), 54 - r * Math.cos(t)]; };
+const [x1, y1] = on(R, OPEN), [x2, y2] = on(R, 360 - OPEN);
+const ring = `M${x1} ${y1} A${R} ${R} 0 1 1 ${x2} ${y2}`, line = 'M54 23V38', bell = 'M45.5 58H62.5M45.5 49.5V66.5M62.5 49.5V66.5M38.8 53.7V62.3M69.2 53.7V62.3';
+const strands = Array.from({ length: 8 }, (_, i) => {
+  const d = Array.from({ length: 161 }, (_, k) => {
+    const u = k / 160, off = 3.4 * Math.sqrt(Math.sin(Math.PI * u)) * Math.sin(u * 7 * (1 + i * .13) * 6.28 + i * 1.9) * (.55 + .45 * Math.sin(i * 2.3 + u * 9));
+    return on(R + off, OPEN + u * (360 - 2 * OPEN)).map((n) => n.toFixed(2)).join(' ');
+  });
+  return `<path d="M${d.join('L')}" stroke="${i % 3 ? '#e6a04a' : '#ffd58c'}" stroke-width=".45" stroke-opacity="${i % 3 ? .75 : .95}"/>`;
+}).join('');
+const art = `<defs><radialGradient id="warm" gradientUnits="userSpaceOnUse" cx="54" cy="54" r="40"><stop offset="0" stop-color="#3a2a18"/><stop offset=".55" stop-color="#1b1714"/><stop offset="1" stop-color="#0f1215"/></radialGradient>
+<filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="108" height="108"><feGaussianBlur stdDeviation="1.7"/></filter></defs>
+<rect width="108" height="108" fill="url(#warm)"/>
+<g fill="none" stroke-linecap="round"><g filter="url(#glow)" stroke="#e68c32"><path d="${ring}" stroke-width="7" stroke-opacity=".75"/><path d="${line}" stroke-width="6" stroke-opacity=".7"/><path d="${bell}" stroke-width="5"/></g>
+${strands}<g stroke="#fff3d9"><path d="${ring}${line}" stroke-width="2.9"/><path d="${bell}" stroke-width="3.1"/></g></g>`;
 
 // view = how much of the 108 is in the picture; corner = rounding, in % of the side
 function draw(file, size, view, corner = 0) {
