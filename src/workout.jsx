@@ -31,6 +31,39 @@ function YouTubeEmbed({ url }) {
   );
 }
 
+// Start and finish photos, then the steps
+function HowTo({ id }) {
+  const it = GYM_DATA.library[id];
+  return (
+    <div className="e-howto">
+      <div className="e-photos">
+        {['Inizio', 'Fine'].map((label, i) => <figure key={label}><img src={`/exercises/${id}-${i}.webp`} alt={`${it.name}, posizione: ${label.toLowerCase()}`} onError={(e) => { e.target.style.visibility = 'hidden'; }} /><figcaption>{label}</figcaption></figure>)}
+      </div>
+      <ol>{it.steps.map((t, i) => <li key={i}>{t}</li>)}</ol>
+      {it.link && <YouTubeEmbed url={it.link} />}
+    </div>
+  );
+}
+
+// Warm-up, rest and stretching advice of the plan. Its links open a video, or the photos of an exercise right here.
+function PlanNotes({ notes }) {
+  const [open, setOpen] = React.useState(null);
+  return (
+    <dl className="e-notes">
+      {notes.map(([title, text, links]) => {
+        const mine = links.some(([, url]) => url === open);
+        return (
+          <div key={title}><dt>{title}</dt><dd>{text.replace('{progression}', () => Train.planStory())}
+            {links.length > 0 && <span className="e-links">{links.map(([label, url]) => url.startsWith('lib:')
+              ? <button key={url} aria-expanded={open === url} onClick={() => setOpen(open === url ? null : url)}>{label}</button>
+              : <a key={url} href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}</span>}
+            {mine && <HowTo key={open} id={open.slice(4)} />}</dd></div>
+        );
+      })}
+    </dl>
+  );
+}
+
 // Similar exercises: tap one for start and finish photos, written steps and, where there is one, a video.
 function AlternativesPanel({ ex }) {
   const { useState } = React;
@@ -47,15 +80,7 @@ function AlternativesPanel({ ex }) {
               <span><strong>{alt.name}</strong><small>{alt.link ? 'Foto, istruzioni e video' : 'Foto e istruzioni'}</small></span>
               <Icon size={18}><polyline points={isOpen ? '6 15 12 9 18 15' : '6 9 12 15 18 9'} /></Icon>
             </button>
-            {isOpen && (
-              <div className="e-howto">
-                <div className="e-photos">
-                  {['Inizio', 'Fine'].map((label, i) => <figure key={label}><img src={`/exercises/${key}-${i}.webp`} alt={`${alt.name}, posizione: ${label.toLowerCase()}`} onError={hide} /><figcaption>{label}</figcaption></figure>)}
-                </div>
-                <ol>{alt.steps.map((t, i) => <li key={i}>{t}</li>)}</ol>
-                {alt.link && <YouTubeEmbed url={alt.link} />}
-              </div>
-            )}
+            {isOpen && <HowTo id={key} />}
           </li>
         );
       })}
@@ -120,7 +145,7 @@ function WorkoutScreen({ onNav }) {
   };
   const step = (dir) => {
     const now = parseFloat(weight) || 0;
-    const by = ex.unit === 'sec' ? 5 : (dir > 0 ? now >= 10 : now > 10) ? 2.5 : 0.5;
+    const by = ex.unit === 'sec' ? 5 : ex.unit === 'rip' ? 1 : (dir > 0 ? now >= 10 : now > 10) ? 2.5 : 0.5;
     setWeight(String(Math.max(0, Math.round((now + dir * by) * 10) / 10)));
   };
   const logSet = () => {
@@ -145,7 +170,7 @@ function WorkoutScreen({ onNav }) {
   };
 
   const tools = ex ? [
-    getYouTubeId(ex.link) && ['video', 'Video'],
+    getYouTubeId(ex.link) ? ['video', 'Video'] : ex.how && ['how', 'Foto'],
     ['history', 'Storico'],
     ex.alts?.length > 0 && ['alternatives', 'Simili'],
   ].filter(Boolean) : [];
@@ -171,17 +196,17 @@ function WorkoutScreen({ onNav }) {
         <section className="e-focus" aria-label={ex.name}>
           {burst > 0 && <i key={burst} className="e-flash" aria-hidden="true" />}
           <h2>{ex.name}</h2>
-          <p className="e-muted">{ex.sets} serie{ex.reps === 'MAX' ? ', tieni più che puoi' : ex.reps === 'Max' ? ' a cedimento' : ` da ${ex.reps}`}{ex.weight ? `, ultima volta ${Train.num(ex.weight)} ${ex.unit}` : ''}</p>
+          <p className="e-muted">{ex.sets} serie{ex.reps === 'MAX' ? ', tieni più che puoi' : ex.reps === 'Max' ? ' a cedimento' : ex.reps === 'Max-1' ? ', fermati una prima del massimo' : ` da ${ex.reps}`}{ex.weight ? `, ultima volta ${Train.num(ex.weight)} ${ex.unit}` : ''}</p>
 
           <div className="e-weight">
-            <button onClick={() => step(-1)} aria-label={ex.unit === 'sec' ? 'Meno tempo' : 'Meno peso'}><Icon size={26} stroke={2.2}><path d="M6 12h12" /></Icon></button>
+            <button onClick={() => step(-1)} aria-label={Train.word(ex, 'Meno peso', 'Meno tempo', 'Meno ripetizioni')}><Icon size={26} stroke={2.2}><path d="M6 12h12" /></Icon></button>
             <label>
               <input style={{ width: `${Math.min(4.4, Math.max(1, digits.replace(".", "").length) + (digits.includes(".") ? 0.5 : 0)) + 0.15}ch` }} type="number" inputMode="decimal" step="0.5" min="0" value={typing ?? weight} placeholder="0" aria-label={`Serie ${idx + 1} in ${ex.unit}`}
                 onFocus={(e) => e.target.select()} onBlur={() => setTyping(null)}
                 onChange={(e) => { setTyping(e.target.value); if (e.target.value !== '') setWeight(e.target.value); }} />
               <span>{ex.unit}</span>
             </label>
-            <button onClick={() => step(1)} aria-label={ex.unit === 'sec' ? 'Più tempo' : 'Più peso'}><Icon size={26} stroke={2.2}><path d="M6 12h12M12 6v12" /></Icon></button>
+            <button onClick={() => step(1)} aria-label={Train.word(ex, 'Più peso', 'Più tempo', 'Più ripetizioni')}><Icon size={26} stroke={2.2}><path d="M6 12h12M12 6v12" /></Icon></button>
           </div>
 
           <div className="e-sets" role="group" aria-label="Serie">
@@ -207,6 +232,7 @@ function WorkoutScreen({ onNav }) {
             {tools.map(([id, label]) => <button key={id} aria-expanded={panel === id} onClick={() => setPanel(panel === id ? null : id)}>{label}</button>)}
           </div>
           {panel === 'video' && <div className="e-panel"><YouTubeEmbed key={ex.id} url={ex.link} /></div>}
+          {panel === 'how' && <div className="e-panel"><HowTo key={ex.id} id={ex.how} /></div>}
           {panel === 'history' && <HistoryPanel key={ex.id} ex={ex} onChange={() => setLogs(readLogs())} />}
           {panel === 'alternatives' && <div className="e-panel"><AlternativesPanel key={ex.id} ex={ex} /></div>}
         </section>
@@ -230,12 +256,7 @@ function WorkoutScreen({ onNav }) {
         ))}
       </ol>
 
-      {GYM_DATA.plan.notes.length > 0 && <dl className="e-notes">
-        {GYM_DATA.plan.notes.map(([title, text, links]) => (
-          <div key={title}><dt>{title}</dt><dd>{text}
-            {links.length > 0 && <span className="e-links">{links.map(([label, url]) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}</span>}</dd></div>
-        ))}
-      </dl>}
+      {GYM_DATA.plan.notes.length > 0 && <PlanNotes key={GYM_DATA.plan.id} notes={GYM_DATA.plan.notes} />}
       <button className="e-plan-link" onClick={() => onNav('profile:workout')}><span>Scheda</span><strong>{GYM_DATA.plan.name}</strong><em>Cambia</em></button>
     </main>
   );

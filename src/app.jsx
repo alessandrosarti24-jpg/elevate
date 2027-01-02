@@ -1,10 +1,6 @@
 // The shell: tabs, the entry question and the hand-over from the loading screen
-function getTodayCalendarType() {
-  const today = new Date();
-  const calKey = `gym_cal_${today.getFullYear()}_${today.getMonth()}`;
-  const calData = JSON.parse(localStorage.getItem(calKey) || '{}');
-  return calData[today.getDate()] || null;
-}
+// Training or rest: what the calendar says for today, else what you last chose on the Meals page
+const dayTypeNow = () => { const t = Train.typeOn(new Date()); return t === 'rest' ? 'rest' : t ? 'training' : localStorage.getItem('gym_daytype_' + new Date().toDateString()) || 'training'; };
 
 function App() {
   const { useState, useEffect } = React;
@@ -13,12 +9,14 @@ function App() {
   const [welcome, setWelcome] = useState(welcomeDue); // the question before the app opens
   const [awake, setAwake] = useState(false);         // true once the loading logo has finished
 
-  const [dayType, setDayType] = useState(() => {
-    const calType = getTodayCalendarType();
-    if (calType === 'rest') return 'rest';
-    if (['A','B','C'].includes(calType)) return 'training';
-    return localStorage.getItem('gym_daytype_' + new Date().toDateString()) || 'training';
-  });
+  const [dayType, setDayType] = useState(dayTypeNow);
+  // An app left open overnight moves on to the new day as soon as you look at it again
+  const [day, setDay] = useState(() => new Date().toDateString());
+  useEffect(() => {
+    const look = () => { const now = new Date().toDateString(); if (document.visibilityState === 'visible' && now !== day) { setDay(now); setDayType(dayTypeNow()); } };
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [day]);
 
   useEffect(shine); // keep the light behind the pages in step with today's sets
   // Lift the splash once the app is on screen and the animation has finished
@@ -48,13 +46,7 @@ function App() {
     localStorage.setItem('gym_daytype_' + new Date().toDateString(), t);
   };
 
-  useEffect(() => {
-    if (!showProfile) {
-      const calType = getTodayCalendarType();
-      if (calType === 'rest') setDayType('rest');
-      else if (['A','B','C'].includes(calType)) setDayType('training');
-    }
-  }, [showProfile]);
+  useEffect(() => { if (!showProfile) setDayType(dayTypeNow()); }, [showProfile]);
 
   if (showProfile) {
     return (
@@ -67,7 +59,7 @@ function App() {
   const screenMap = {
     home:      <HomeScreen      dayType={dayType} onDayTypeChange={handleDayType} onNav={handleNav} />,
     workout:   <WorkoutScreen onNav={handleNav} />,
-    calendar:  <CalendarScreen />,
+    calendar:  <CalendarScreen onChange={() => setDayType(dayTypeNow())} />,
     nutrition: <NutritionScreen dayType={dayType} onDayTypeChange={handleDayType} onNav={handleNav} />,
   };
 
@@ -75,7 +67,7 @@ function App() {
     <>
     {welcome && <Welcome live={awake} onOpen={() => setWelcome(false)} />}
     <div style={{ minHeight:'100vh' }} inert={welcome ? '' : undefined}>
-      <div key={tab} className="screen-enter" style={{ minHeight:'calc(100vh - 60px)', overflowY:'auto' }}>
+      <div key={`${tab} ${day}`} className="screen-enter" style={{ minHeight:'calc(100vh - 60px)', overflowY:'auto' }}>
         {screenMap[tab] || screenMap.home}
       </div>
       <RestPill onOpen={() => tab === 'workout' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : handleNav('workout')} />

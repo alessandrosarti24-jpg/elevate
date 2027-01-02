@@ -27,13 +27,12 @@ function buildWeeklySummary(days) {
   const exerciseDone = {};
   days.forEach((d) => {
     totalWater += parseInt(localStorage.getItem('gym_water_' + d.toDateString()) || '0');
-    const calKey = `gym_cal_${d.getFullYear()}_${d.getMonth()}`;
-    const calType = JSON.parse(localStorage.getItem(calKey) || '{}')[d.getDate()] || null;
+    const calType = Train.stored(d);
     if (['A', 'B', 'C'].includes(calType)) {
       workoutDays++;
       let dayBurned = 0;
       // Count sets from every gym plan, so switching plans keeps past weeks intact
-      Object.values(GYM_DATA.plans).flatMap((p) => p.workouts[calType].exercises).forEach((ex) => {
+      Object.values(GYM_DATA.plans).flatMap((p) => p.workouts[calType]?.exercises || []).forEach((ex) => {
         const logKey = `gym_log_${d.toISOString().split('T')[0]}_${calType}_${ex.id}`;
         const log = JSON.parse(localStorage.getItem(logKey) || '[]');
         const done = log.filter((s) => typeof s === 'object' ? s?.done : false).length;
@@ -82,7 +81,7 @@ function SummaryReport() {
     </section>);
 }
 
-const DAY_CHOICES = [['A', 'A'], ['B', 'B'], ['C', 'C'], ['rest', 'Riposo'], [undefined, 'Togli']];
+const dayChoices = () => [...Train.types.map((t) => [t, t]), ['rest', 'Riposo'], [undefined, 'Togli']];
 
 // Tap a day, then tap what you want on it.
 function WeekPlanner({ plan, onSet }) {
@@ -113,8 +112,8 @@ function WeekPlanner({ plan, onSet }) {
       {open !== null &&
         <div className="e-pick">
           <p>{names[open]} {week[open].getDate()}</p>
-          <div>
-            {DAY_CHOICES.map(([k, l]) =>
+          <div style={{ gridTemplateColumns: `repeat(${Train.types.length + 2}, 1fr)` }}>
+            {dayChoices().map(([k, l]) =>
               <button key={l} aria-pressed={!!k && (plan(week[open]) || undefined) === k} onClick={() => { onSet(week[open], k); setOpen(null); }}>{l}</button>)}
           </div>
         </div>}
@@ -128,7 +127,7 @@ function TodayWorkout({ type, onSet, onNav, nextPlanned }) {
       <section className="e-hero">
         <h2>{type === 'rest' ? 'Giorno di riposo' : 'Nessun workout oggi'}</h2>
         <p className="e-muted">{nextPlanned ? `Prossimo: Workout ${nextPlanned.type}, ${nextPlanned.day}.` : 'Questa settimana non c\'è altro in programma.'}</p>
-        <div className="e-hero-pick">
+        <div className="e-hero-pick" style={{ gridTemplateColumns: `repeat(${Train.types.length}, 1fr)` }}>
           {Train.types.map((t) =>
             <button key={t} onClick={() => onSet(today, t)} aria-label={`Fai il workout ${t} oggi, ${GYM_DATA.workouts[t].focus}`}>
               <strong><PowerMark />{t}</strong><span>{GYM_DATA.workouts[t].optional ? 'Extra' : GYM_DATA.workouts[t].focus.split(' + ').slice(0, 2).join(', ')}</span>
@@ -228,9 +227,7 @@ function HomeScreen({ dayType, onDayTypeChange, onNav }) {
   const [, refresh] = useState(0);
 
   const setDay = (d, type) => {
-    const key = Train.calKey(d), next = { ...readJSON(key, {}) };
-    if (type === undefined) delete next[d.getDate()]; else next[d.getDate()] = type;
-    localStorage.setItem(key, JSON.stringify(next));
+    Train.setDay(d, type);
     if (d.toDateString() === today.toDateString()) {
       if (Train.types.includes(type)) onDayTypeChange('training'); else if (type === 'rest') onDayTypeChange('rest');
     }

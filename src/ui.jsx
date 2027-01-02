@@ -89,18 +89,79 @@ const readJSON = (key, fallback) => {
   try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
 };
 const Train = {
-  types: ['A', 'B', 'C'],
+  get types() { return Object.keys(GYM_DATA.workouts); }, // some plans have two workouts, others three
   calKey: (d) => `gym_cal_${d.getFullYear()}_${d.getMonth()}`,
-  typeOn: (d) => readJSON(Train.calKey(d), {})[d.getDate()] || null,
+  // What the calendar holds for a day: what you chose for that date ('none' = nothing, on purpose), else your fixed week
+  stored: (d) => {
+    const own = readJSON(Train.calKey(d), {})[d.getDate()];
+    if (own) return own === 'none' ? null : own;
+    const week = Train.week();
+    return (week && localDay(d) >= week.from && week.days[d.getDay()]) || null;
+  },
+  // The same, leaving out workouts the chosen plan doesn't have
+  typeOn: (d) => { const t = Train.stored(d); return t === 'rest' || Train.types.includes(t) ? t : null; },
+  setDay: (d, type) => {
+    const key = Train.calKey(d), cal = readJSON(key, {}), week = Train.week();
+    delete cal[d.getDate()];
+    if (type) cal[d.getDate()] = type;
+    else if (week && localDay(d) >= week.from && week.days[d.getDay()]) cal[d.getDate()] = 'none';
+    localStorage.setItem(key, JSON.stringify(cal));
+  },
+  // Fixed week: { from: '2027-01-02', days: { 1: 'A', 0: 'rest' } }, where 0 is Sunday. It starts today and repeats.
+  week: () => readJSON('gym_week', null),
+  setWeek: (days, changed) => {
+    const today = localDay(new Date()), old = Train.week();
+    // Days gone by keep what the previous week said
+    if (old) for (const d = noon(old.from); localDay(d) < today; d.setDate(d.getDate() + 1)) {
+      const key = Train.calKey(d), cal = readJSON(key, {}), type = old.days[d.getDay()];
+      if (type && !cal[d.getDate()]) localStorage.setItem(key, JSON.stringify({ ...cal, [d.getDate()]: type }));
+    }
+    // The weekdays you just set win over single days chosen earlier, except a today you already trained on
+    const trained = Train.today() > 0;
+    Object.keys(localStorage).forEach((key) => {
+      const m = /^gym_cal_(\d+)_(\d+)$/.exec(key); if (!m) return;
+      const cal = readJSON(key, {});
+      Object.keys(cal).forEach((n) => {
+        const d = new Date(m[1], m[2], n, 12), day = localDay(d);
+        if (day >= today && changed.includes(d.getDay()) && !(day === today && trained)) delete cal[n];
+      });
+      localStorage.setItem(key, JSON.stringify(cal));
+    });
+    if (Object.keys(days).length) localStorage.setItem('gym_week', JSON.stringify({ from: today, days })); else localStorage.removeItem('gym_week');
+  },
+  // Plans with a cycle: which week you are in, counted from your first workout. After four weeks off it starts again.
+  planWeek: () => {
+    const key = `${GYM_DATA.plan.id} ${localStorage.length} ${localDay(new Date())}`;
+    if (Train.weekSeen?.key === key) return Train.weekSeen.n;
+    const ids = new Set(Object.values(GYM_DATA.workouts).flatMap((w) => w.exercises.map((e) => e.id))), days = new Set();
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i), m = /^gym_log_(\d{4}-\d\d-\d\d)_[ABC]_(.+)$/.exec(k);
+      if (m && ids.has(m[2]) && readJSON(k, []).some(Train.isDone)) days.add(m[1]);
+    }
+    const all = [...days].sort(), apart = (a, b) => (noon(b) - noon(a)) / 86400000, today = localDay(new Date());
+    let start = today;
+    for (let i = all.length - 1; i >= 0 && apart(all[i], i === all.length - 1 ? today : all[i + 1]) <= 28; i--) start = all[i];
+    const n = Math.max(1, Math.round(apart(mondayOf(start), mondayOf(today)) / 7) + 1);
+    Train.weekSeen = { key, n };
+    return n;
+  },
+  planReps: () => { const p = GYM_DATA.plan.progression, n = Train.planWeek(); return (p.find(([to]) => n <= to) || p[p.length - 1])[1]; },
+  planStory: () => {
+    const p = GYM_DATA.plan.progression, n = Train.planWeek(), end = p[p.length - 1][0];
+    const steps = p.map(([to, reps], i) => `${reps} nelle settimane ${i ? p[i - 1][0] + 1 : 1}–${to}`).join(', ');
+    return `${n > end ? `Ciclo di ${end} settimane finito` : `Settimana ${n} di ${end}`}: ora ${Train.planReps()} ripetizioni. Cambiano da sole: ${steps}`;
+  },
   dayId: (d) => d.toISOString().split('T')[0],
   logKey: (type, exId, d = new Date()) => `gym_log_${Train.dayId(d)}_${type}_${exId}`,
   customKey: (type) => GYM_DATA.plan.id === 'p1' ? `gym_custom_ex_${type}` : `gym_custom_ex_${GYM_DATA.plan.id}_${type}`,
   short: (type) => { const w = GYM_DATA.workouts[type]; return w.optional ? 'Extra' : w.focus.split(' + ')[0]; },
-  // 'Max' means to failure, 'MAX' (plank) means hold as long as possible
-  reps: (ex) => /^max$/i.test(ex.reps) ? 'max' : ex.reps,
+  // 'Max' means to failure, 'Max-1' one rep short of it, 'MAX' (plank) means hold as long as possible
+  reps: (ex) => ex.prog ? Train.planReps() : String(ex.reps).replace(/^max/i, 'max').replace('-', '−'),
+  // Most exercises count kilos; planks count seconds and push-ups count reps
+  word: (ex, kg, sec, rip) => ex.unit === 'sec' ? sec : ex.unit === 'rip' ? rip : kg,
   exercises: (type) => {
     const disabled = readJSON('gym_disabled_ex', []);
-    const base = GYM_DATA.workouts[type].exercises.map(ex => ({ ...ex, history: readJSON(`gym_history_override_${ex.id}`, ex.history) }));
+    const base = GYM_DATA.workouts[type].exercises.map(ex => ({ ...ex, reps: ex.prog ? Train.planReps() : ex.reps, history: readJSON(`gym_history_override_${ex.id}`, ex.history) }));
     return [...base, ...readJSON(Train.customKey(type), [])].filter(ex => !disabled.includes(ex.id));
   },
   num: (n) => String(n).replace('.', ','), // 7.5 is written 7,5 in Italian
@@ -222,7 +283,7 @@ function EnergyRing({ value, on, className = '' }) {
 // Today's workout as one line of energy: a dash per set, grouped by exercise. Logged sets come alive, and heavier lifts swing higher.
 function EnergyLine({ items, currentId, onPick }) {
   const s = React.useRef({}).current;
-  const max = Math.max(0, ...items.filter((i) => i.unit !== 'sec').map((i) => i.weight || 0));
+  const max = Math.max(0, ...items.filter((i) => i.unit !== 'sec' && i.unit !== 'rip').map((i) => i.weight || 0));
   const ref = useEnergy((c, W, H, t, dt) => {
     const groups = ref.current.parentNode.querySelectorAll('.e-bar-group'), Y = H / 2, pad = ref.current.offsetLeft;
     items.forEach((it, i) => {

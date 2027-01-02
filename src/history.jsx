@@ -144,9 +144,9 @@ function HistoryPanel({ ex, onChange }) {
     <div className="e-panel">
       {points.length > 1 && <>
         <Progress points={points} at={at} unit={ex.unit} better={(t) => Math.max(...t)} />
-        <WeightChart points={points} unit={ex.unit} at={at} onAt={setAt} label={ex.unit === 'sec' ? 'Tempo per settimana' : 'Peso per settimana'} />
+        <WeightChart points={points} unit={ex.unit} at={at} onAt={setAt} label={Train.word(ex, 'Peso per settimana', 'Tempo per settimana', 'Ripetizioni per settimana')} />
       </>}
-      <p className="e-note">{weeks.length ? `Si aggiorna da solo: ogni settimana conta ${ex.unit === 'sec' ? 'il tempo più lungo' : 'il peso più alto'} che registri.` : 'Registra la prima serie: da lì lo storico si riempie da solo, settimana per settimana.'}</p>
+      <p className="e-note">{weeks.length ? `Si aggiorna da solo: ogni settimana conta ${Train.word(ex, 'il peso più alto', 'il tempo più lungo', 'la serie con più ripetizioni')} che registri.` : 'Registra la prima serie: da lì lo storico si riempie da solo, settimana per settimana.'}</p>
       <WeekList weeks={weeks} unit={ex.unit} about={(n) => n === 1 ? '1 allenamento' : `${n} allenamenti`} good={(d) => d > 0} onSave={save} onRemove={remove} />
     </div>
   );

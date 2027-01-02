@@ -145,7 +145,7 @@ function ProfileScreen({ onBack, initialTab }) {
         {/* ── WORKOUT TAB ── */}
         {subTab==='workout' && (
           <div>
-            <PlanPicker title="Scheda di allenamento" storageKey="gym_plan" plans={GYM_DATA.plans} current={planId} onPick={(id) => { setPlanId(id); setCustomEx(loadCustom()); setAddingEx(false); }} />
+            <PlanPicker title="Scheda di allenamento" storageKey="gym_plan" plans={GYM_DATA.plans} current={planId} onPick={(id) => { setPlanId(id); setCustomEx(loadCustom()); setAddingEx(false); setEditingWorkout('A'); }} />
             <h2 className="e-h2">Esercizi</h2>
             <div className="e-gap is-tight"><Segments className="is-workout" label="Workout da modificare" value={editingWorkout} onChange={setEditingWorkout} options={Train.types.map((t) => [t, <><strong>{t}</strong><span>{Train.short(t)}</span></>])} /></div>
 
